@@ -1,18 +1,38 @@
+import streamlit as st
+import streamlit.components.v1 as components
+
+# ตั้งค่าหน้าเว็บให้แสดงผลเต็มหน้าจอ
+st.set_page_config(
+    page_title="เกมจับคู่สูตรเรขาคณิตวิเคราะห์ ม.4",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
+
+# ซ่อนขอบ Padding ด้านบนของ Streamlit เพื่อให้เกมดูเต็มจอขึ้น
+st.markdown("""
+    <style>
+        .block-container {
+            padding-top: 1rem;
+            padding-bottom: 0rem;
+        }
+    </style>
+""", unsafe_allow_html=True)
+
+# เก็บโค้ดเกม HTML/CSS/JS ไว้ในตัวแปร String (ครอบด้วย """ ... """)
+html_game_code = """
 <!DOCTYPE html>
 <html lang="th">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>เกมจับคู่สูตรเรขาคณิตวิเคราะห์ ม.4</title>
-    <!-- นำเข้า MathJax เพื่อแสดงผลสูตรคณิตศาสตร์ให้สวยงาม -->
     <script>
         window.MathJax = {
-            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+            tex: { inlineMath: [['$', '$'], ['\\\\(', '\\\\)']] },
             svg: { fontCache: 'global' }
         };
     </script>
     <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-    <!-- นำเข้า Canvas Confetti สำหรับเอฟเฟกต์พลุ -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 
@@ -27,6 +47,7 @@
             flex-direction: column;
             align-items: center;
             box-sizing: border-box;
+            border-radius: 15px;
         }
 
         h1 {
@@ -104,7 +125,6 @@
             box-shadow: 0 6px 12px rgba(59, 130, 246, 0.15);
         }
 
-        /* สถานะเมื่อถูกเลือก */
         .card.selected {
             background-color: #eff6ff;
             border-color: #2563eb;
@@ -112,7 +132,6 @@
             box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
         }
 
-        /* สถานะเมื่อจับคู่ผิด (ขึ้นสีแดง + สั่น) */
         .card.wrong {
             background-color: #fef2f2 !important;
             border-color: #ef4444 !important;
@@ -120,7 +139,6 @@
             animation: shake 0.4s ease-in-out;
         }
 
-        /* สถานะเมื่อจับคู่ถูก (ค่อยๆ จางหายไป แต่ยังคงพื้นที่ไว้ไม่ให้การ์ดอื่นกระโดด) */
         .card.matched {
             background-color: #dcfce7;
             border-color: #22c55e;
@@ -158,11 +176,6 @@
             background-color: #1d4ed8;
         }
 
-        #restart-btn:active {
-            transform: scale(0.97);
-        }
-
-        /* หน้าต่างแจ้งเตือนเมื่อชนะ */
         #win-message {
             display: none;
             text-align: center;
@@ -174,14 +187,8 @@
         }
 
         @media (max-width: 650px) {
-            .game-container {
-                gap: 12px;
-            }
-            .card {
-                padding: 10px;
-                font-size: 0.95rem;
-                min-height: 75px;
-            }
+            .game-container { gap: 12px; }
+            .card { padding: 10px; font-size: 0.95rem; min-height: 75px; }
         }
     </style>
 </head>
@@ -198,11 +205,9 @@
     <div class="game-container" id="game-board">
         <div class="column" id="left-col">
             <div class="column-title">ชื่อสูตร</div>
-            <!-- การ์ดฝั่งซ้ายจะถูกสร้างด้วย JS -->
         </div>
         <div class="column" id="right-col">
             <div class="column-title">สูตรคณิตศาสตร์</div>
-            <!-- การ์ดฝั่งขวาจะถูกสร้างด้วย JS -->
         </div>
     </div>
 
@@ -214,16 +219,15 @@
     <button id="restart-btn" onclick="initGame()">เริ่มเล่นใหม่ / สลับโจทย์</button>
 
     <script>
-        // คลังข้อมูลสูตรเรขาคณิตวิเคราะห์ ม.4 (สามารถเพิ่ม-ลดได้ตามต้องการ)
         const formulasData = [
-            { id: 1, name: "ระยะห่างระหว่างจุด 2 จุด", formula: "$d = \\sqrt{(x_2 - x_1)^2 + (y_2 - y_1)^2}$" },
-            { id: 2, name: "จุดกึ่งกลางระหว่างจุด 2 จุด", formula: "$\\left( \\frac{x_1 + x_2}{2}, \\frac{y_1 + y_2}{2} \\right)$" },
-            { id: 3, name: "ความชันของเส้นตรง ($m$)", formula: "$m = \\frac{y_2 - y_1}{x_2 - x_1}$" },
-            { id: 4, name: "ความชันจากรูปทั่วไป $Ax+By+C=0$", formula: "$m = -\\frac{A}{B}$" },
-            { id: 5, name: "เส้นตรง 2 เส้นตั้งฉากกัน", formula: "$m_1 \\cdot m_2 = -1$" },
+            { id: 1, name: "ระยะห่างระหว่างจุด 2 จุด", formula: "$d = \\\\sqrt{(x_2 - x_1)^2 + (y_2 - y_1)^2}$" },
+            { id: 2, name: "จุดกึ่งกลางระหว่างจุด 2 จุด", formula: "$\\\\left( \\\\frac{x_1 + x_2}{2}, \\\\frac{y_1 + y_2}{2} \\\\right)$" },
+            { id: 3, name: "ความชันของเส้นตรง ($m$)", formula: "$m = \\\\frac{y_2 - y_1}{x_2 - x_1}$" },
+            { id: 4, name: "ความชันจากรูปทั่วไป $Ax+By+C=0$", formula: "$m = -\\\\frac{A}{B}$" },
+            { id: 5, name: "เส้นตรง 2 เส้นตั้งฉากกัน", formula: "$m_1 \\\\cdot m_2 = -1$" },
             { id: 6, name: "สมการเส้นตรง (รู้จุดและความชัน)", formula: "$y - y_1 = m(x - x_1)$" },
-            { id: 7, name: "ระยะห่างระหว่างจุดกับเส้นตรง", formula: "$d = \\frac{|Ax_1 + By_1 + C|}{\\sqrt{A^2 + B^2}}$" },
-            { id: 8, name: "ระยะห่างระหว่างเส้นคู่ขนาน", formula: "$d = \\frac{|C_1 - C_2|}{\\sqrt{A^2 + B^2}}$" }
+            { id: 7, name: "ระยะห่างระหว่างจุดกับเส้นตรง", formula: "$d = \\\\frac{|Ax_1 + By_1 + C|}{\\\\sqrt{A^2 + B^2}}$" },
+            { id: 8, name: "ระยะห่างระหว่างเส้นคู่ขนาน", formula: "$d = \\\\frac{|C_1 - C_2|}{\\\\sqrt{A^2 + B^2}}$" }
         ];
 
         let selectedLeft = null;
@@ -240,7 +244,6 @@
         const winMessage = document.getElementById('win-message');
         const gameBoard = document.getElementById('game-board');
 
-        // ฟังก์ชันสลับตำแหน่งอาร์เรย์ (Fisher-Yates Shuffle)
         function shuffle(array) {
             const arr = [...array];
             for (let i = arr.length - 1; i > 0; i--) {
@@ -250,7 +253,6 @@
             return arr;
         }
 
-        // เริ่มต้นหรือรีเซ็ตเกม
         function initGame() {
             selectedLeft = null;
             selectedRight = null;
@@ -264,15 +266,12 @@
             winMessage.style.display = 'none';
             gameBoard.style.display = 'grid';
 
-            // ล้างการ์ดเก่า (คงหัวข้อคอลัมน์ไว้)
             leftCol.innerHTML = '<div class="column-title">ชื่อสูตร</div>';
             rightCol.innerHTML = '<div class="column-title">สูตรคณิตศาสตร์</div>';
 
-            // สุ่มลำดับฝั่งซ้ายและฝั่งขวาแยกกัน
             const shuffledLeft = shuffle(formulasData);
             const shuffledRight = shuffle(formulasData);
 
-            // สร้างการ์ดฝั่งซ้าย (ชื่อสูตร)
             shuffledLeft.forEach(item => {
                 const card = document.createElement('div');
                 card.className = 'card';
@@ -283,7 +282,6 @@
                 leftCol.appendChild(card);
             });
 
-            // สร้างการ์ดฝั่งขวา (สูตรคณิตศาสตร์)
             shuffledRight.forEach(item => {
                 const card = document.createElement('div');
                 card.className = 'card';
@@ -294,13 +292,11 @@
                 rightCol.appendChild(card);
             });
 
-            // สั่งให้ MathJax แปลงสัญลักษณ์คณิตศาสตร์ใหม่ทุกครั้งที่สร้างการ์ด
             if (window.MathJax && MathJax.typesetPromise) {
                 MathJax.typesetPromise();
             }
         }
 
-        // จัดการเมื่อคลิกการ์ด
         function handleCardClick(card) {
             if (isProcessing || card.classList.contains('matched') || card.classList.contains('wrong')) {
                 return;
@@ -309,7 +305,6 @@
             const side = card.dataset.side;
 
             if (side === 'left') {
-                // ถ้าคลิกใบเดิมซ้ำ ให้ยกเลิกการเลือก
                 if (selectedLeft === card) {
                     card.classList.remove('selected');
                     selectedLeft = null;
@@ -329,26 +324,22 @@
                 card.classList.add('selected');
             }
 
-            // หากเลือกครบทั้งฝั่งซ้ายและขวาแล้ว ให้ตรวจสอบคำตอบ
             if (selectedLeft && selectedRight) {
                 checkMatch();
             }
         }
 
-        // ตรวจสอบการจับคู่
         function checkMatch() {
             isProcessing = true;
             const leftCard = selectedLeft;
             const rightCard = selectedRight;
 
             if (leftCard.dataset.id === rightCard.dataset.id) {
-                // จับคู่ถูกต้อง!
                 leftCard.classList.remove('selected');
                 rightCard.classList.remove('selected');
                 leftCard.classList.add('matched');
                 rightCard.classList.add('matched');
 
-                // ยิงพลุตรงตำแหน่งการ์ดทั้งสองใบ
                 triggerFireworks(leftCard);
                 triggerFireworks(rightCard);
 
@@ -357,19 +348,16 @@
 
                 resetSelection();
 
-                // เช็กว่าชนะหรือยัง
                 if (matchedPairs === formulasData.length) {
                     setTimeout(() => {
                         gameBoard.style.display = 'none';
                         winMessage.style.display = 'block';
                         document.getElementById('final-stats').innerText = 
                             `คุณจับคู่ครบทั้ง ${formulasData.length} สูตร โดยตอบผิดไปทั้งหมด ${mistakes} ครั้ง`;
-                        // พลุฉลองใหญ่ตอนชนะ
                         confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
                     }, 800);
                 }
             } else {
-                // จับคู่ผิด! ขึ้นสีแดงและสั่น
                 mistakes++;
                 mistakesEl.innerText = mistakes;
 
@@ -378,7 +366,6 @@
                 leftCard.classList.add('wrong');
                 rightCard.classList.add('wrong');
 
-                // คืนค่ากลับเป็นปกติหลังจาก 600ms
                 setTimeout(() => {
                     leftCard.classList.remove('wrong');
                     rightCard.classList.remove('wrong');
@@ -393,7 +380,6 @@
             isProcessing = false;
         }
 
-        // ฟังก์ชันสร้างเอฟเฟกต์พลุตรงตำแหน่งการ์ดที่คลิกถูก
         function triggerFireworks(element) {
             const rect = element.getBoundingClientRect();
             const x = (rect.left + rect.width / 2) / window.innerWidth;
@@ -408,8 +394,11 @@
             });
         }
 
-        // เริ่มเกมเมื่อโหลดหน้าเว็บเสร็จ
         window.addEventListener('DOMContentLoaded', initGame);
     </script>
 </body>
 </html>
+"""
+
+# แสดงผล HTML บน Streamlit
+components.html(html_game_code, height=1050, scrolling=True)
